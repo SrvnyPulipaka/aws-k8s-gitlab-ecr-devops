@@ -1,0 +1,57 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+  K8S_NAMESPACE: "devops-demo"
+  FRONTEND_REPLICAS: "2"
+  BACKEND_REPLICAS: "2"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  FRONTEND_IMAGE: "$ECR_REGISTRY/$FRONTEND_REPOSITORY:$CI_COMMIT_SHORT_SHA"
+  BACKEND_IMAGE: "$ECR_REGISTRY/$BACKEND_REPOSITORY:$CI_COMMIT_SHORT_SHA"
+
+test_backend:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r backend/requirements.txt
+    - python -c "from backend.app import app; client = app.test_client(); assert client.get('/api/health').status_code == 200"
+
+build_and_push:
+  stage: build
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  before_script:
+    - apk add --no-cache bash curl python3 py3-pip gettext
+    - pip install --break-system-packages awscli
+    - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+  script:
+    - docker build -t "$FRONTEND_IMAGE" -t "$ECR_REGISTRY/$FRONTEND_REPOSITORY:latest" frontend
+    - docker build -t "$BACKEND_IMAGE" -t "$ECR_REGISTRY/$BACKEND_REPOSITORY:latest" backend
+    - docker push "$FRONTEND_IMAGE"
+    - docker push "$ECR_REGISTRY/$FRONTEND_REPOSITORY:latest"
+    - docker push "$BACKEND_IMAGE"
+    - docker push "$ECR_REGISTRY/$BACKEND_REPOSITORY:latest"
+  only:
+    - main
+
+deploy_to_k3s:
+  stage: deploy
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache bash curl gettext kubectl
+    - mkdir -p ~/.kube
+    - echo "$KUBE_CONFIG_B64" | base64 -d > ~/.kube/config
+  script:
+    - export APP_VERSION="$CI_COMMIT_SHORT_SHA"
+    - chmod +x scripts/render-manifests.sh scripts/deploy.sh
+    - scripts/deploy.sh
+  environment:
+    name: production
+  only:
+    - main
+

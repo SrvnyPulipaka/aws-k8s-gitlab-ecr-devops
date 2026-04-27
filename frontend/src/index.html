@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AWS DevOps Demo</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f7fb;
+        --panel: #ffffff;
+        --text: #10213a;
+        --muted: #57657d;
+        --primary: #1d4ed8;
+        --accent: #f97316;
+        --border: #d9e1ee;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+        color: var(--text);
+      }
+
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 48px 24px 64px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 42px;
+      }
+
+      p {
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .hero {
+        display: grid;
+        gap: 24px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 28px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 12px 30px rgba(16, 33, 58, 0.08);
+      }
+
+      .kpi {
+        font-size: 28px;
+        font-weight: 700;
+        margin-top: 6px;
+      }
+
+      .badge {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--primary);
+      }
+
+      .status {
+        color: #15803d;
+        font-weight: 700;
+      }
+
+      code {
+        font-family: Menlo, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div>
+          <span class="badge">GitLab CI + AWS + Kubernetes</span>
+          <h1>End-to-End DevOps Demo</h1>
+          <p>
+            This frontend is deployed behind NGINX ingress and talks to a Flask
+            backend running inside the same Kubernetes cluster.
+          </p>
+        </div>
+
+        <div class="grid">
+          <article class="panel">
+            <div>Backend status</div>
+            <div id="health" class="kpi">Checking...</div>
+          </article>
+          <article class="panel">
+            <div>App version</div>
+            <div id="version" class="kpi">Waiting...</div>
+          </article>
+          <article class="panel">
+            <div>Environment</div>
+            <div id="environment" class="kpi">Waiting...</div>
+          </article>
+          <article class="panel">
+            <div>Pod hostname</div>
+            <div id="hostname" class="kpi" style="font-size: 20px">Waiting...</div>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div>Live API response</div>
+          <p id="meta">Fetching backend metadata...</p>
+          <p><code>/api/info</code></p>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      async function loadStatus() {
+        const healthEl = document.getElementById("health");
+        const versionEl = document.getElementById("version");
+        const envEl = document.getElementById("environment");
+        const hostnameEl = document.getElementById("hostname");
+        const metaEl = document.getElementById("meta");
+
+        try {
+          const [healthRes, infoRes] = await Promise.all([
+            fetch("/api/health"),
+            fetch("/api/info"),
+          ]);
+          const health = await healthRes.json();
+          const info = await infoRes.json();
+
+          healthEl.textContent = health.status;
+          healthEl.className = "kpi status";
+          versionEl.textContent = info.version;
+          envEl.textContent = info.environment;
+          hostnameEl.textContent = info.hostname;
+          metaEl.textContent = `UTC ${info.utc_time} | uptime ${info.uptime_seconds}s`;
+        } catch (error) {
+          healthEl.textContent = "Unavailable";
+          metaEl.textContent = `Request failed: ${error.message}`;
+        }
+      }
+
+      loadStatus();
+    </script>
+  </body>
+</html>
+
